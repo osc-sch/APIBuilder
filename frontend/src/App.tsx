@@ -1,53 +1,68 @@
 import { useEffect, useState } from "react";
-
-interface Project {
-  name: string;
-  path: string;
-  is_node_project: boolean;
-}
+import Siderbar from "./components/layout/Sidebar";
+import Header from "./components/layout/Header";
+import Workspace from "./components/layout/Workspace";
+import StatusBar from "./components/layout/StatusBar";
+import type { Project } from "./types/project";
+import { getProject, initializeProject } from "./services/project.services";
 
 const App = () => {
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState("");
 
-  const getProject = async () => {
+  const [initializing, setInitializing] = useState(false);
+
+  const [initEror, setInitEror] = useState("");
+
+  const [activeSection, setActiveSection] = useState("overview");
+
+  const handleInitialize = async () => {
+    setInitializing(true);
+    setInitEror("");
+
     try {
-      const response = await fetch("/api/project");
-
-      if (!response.ok) {
-        throw new Error("No se pudo obtener el proyecto");
-      }
-
-      const data = await response.json();
-
+      await initializeProject();
+      const data = await getProject();
       setProject(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error desconocido");
+      setInitEror(err instanceof Error ? err.message : "Error desconocidp");
+    } finally {
+      setInitializing(false);
     }
   };
 
   useEffect(() => {
-    getProject();
+    const loadProject = async () => {
+      try {
+        const data = await getProject();
+        setProject(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Error Desconocido");
+      }
+    };
+
+    loadProject();
   }, []);
 
   return (
-    <div>
-      <h1>APIBuilder</h1>
+    <div className="flex flex-col h-dvh overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        <Siderbar active={activeSection} onSelect={setActiveSection} />
 
-      {error ? (
-        <p>{error}</p>
-      ) : project ? (
-        <div>
-          <h2>{project.name}</h2>
-          <p>Ruta: {project.path}</p>
-          <p>
-            Proyecto Node.js:
-            {project.is_node_project ? " Si" : " No"}
-          </p>
+        <div className="flex flex-col flex-1 min-w-0 min-h-0">
+          <Header projectName={project?.name ?? "Cargando.."} />
+
+          <Workspace
+            activeSection={activeSection}
+            project={project}
+            error={error}
+            initializing={initializing}
+            initError={initEror}
+            onInitialize={handleInitialize}
+          />
         </div>
-      ) : (
-        <p>Cargando proyecto</p>
-      )}
+      </div>
+      <StatusBar project={project} error={error} />
     </div>
   );
 };
